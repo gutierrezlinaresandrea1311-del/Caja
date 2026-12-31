@@ -40,6 +40,7 @@ function prod(id){return R().menu.filter(function(p){return p.id===id})[0]}
 function nuevoRest(){var n=v('rn');if(!n)return;S.r.push({n:n,menu:[],d:{}});save();pintar()}
 function iniciar(i){var f=v('fecha');if(!f)return alert('Pon la fecha');ri=i;dia=f;if(!R().d[f])R().d[f]=[];save();ir('dia')}
 function nuevoTicket(own){
+ if(cierre())return alert('El día está cerrado. Reábrelo desde Reporte.');
  var me=own?'Dueño':v('mesa'),mo=own?'-':v('mesero');
  if(!me||!mo)return alert('Pon la mesa y el mesero');
  T().push({mesa:me,mesero:mo,own:own,it:[],pago:null});ti=T().length-1;save();ir('ticket')}
@@ -51,7 +52,7 @@ function add(id){var p=prod(id);if(p.b){if(p.s<1)return alert('No quedan '+p.n);
 function otro(){var n=v('on'),p=num(v('op'));if(!n||isNaN(p))return alert('Pon nombre y precio');poner(n,p,false,'o-'+n)}
 function quitar(k){var t=T()[ti],i=t.it[k],p=prod(i.id);if(i.b&&p)p.s++;i.q--;if(!i.q)t.it.splice(k,1);save();pintar()}
 function pagar(x){var t=T()[ti];if(!t.it.length)return alert('El ticket está vacío');if(confirm(x+' '+m(total(t))+'. ¿Confirmar?')){t.pago=x;save();ir('dia')}}
-function reabrir(){if(confirm('¿Reabrir este ticket?')){T()[ti].pago=null;save();pintar()}}
+function reabrir(){if(cierre())return alert('El día está cerrado. Reábrelo desde Reporte.');if(confirm('¿Reabrir este ticket?')){T()[ti].pago=null;save();pintar()}}
 function borrar(){if(T()[ti].it.length)return alert('Primero quita los productos');T().splice(ti,1);save();ir('dia')}
 function crear(b){
  var n=v('pn'),p=num(v('pp')),s=b?num(v('ps')):0;
@@ -71,7 +72,18 @@ function reporte(){
  ['#Platos y otros','#Bebidas vendidas o consumidas'].forEach(function(tit,k){o.push(tit);Object.keys(c[k]).forEach(function(n){o.push(n+': '+c[k][n])})});
  o.push('#Bebidas que quedan');lista(true).forEach(function(p){o.push(p.n+': '+p.s)});
  return o}
-function correo(){location.href='mailto:?subject='+encodeURIComponent('Caja '+R().n+' '+dia)+'&body='+encodeURIComponent(reporte().join('\n').replace(/#/g,'\n'))}
+function cierre(){return (R().c||{})[dia]}
+function cerrarDia(){
+ if(T().some(function(t){return !t.pago&&t.it.length}))return alert('Hay tickets abiertos. Cóbralos primero.');
+ var base=num(prompt('¿Con cuánta base empezaste? (0 si no hubo)','0'));if(isNaN(base))return;
+ var hay=num(prompt('Cuenta la caja: ¿cuánto efectivo hay en total?'));if(isNaN(hay))return;
+ var ef=T().reduce(function(a,t){return a+(t.pago==='Efectivo'?total(t):0)},0),dif=hay-base-ef;
+ var res=dif===0?'La caja cuadra':(dif>0?'Sobran ':'Faltan ')+m(Math.abs(dif));
+ if(!confirm(res+'. ¿Cerrar el día?'))return;
+ for(var i=T().length-1;i>=0;i--)if(!T()[i].it.length)T().splice(i,1);
+ var l=reporte().concat(['#Cierre de caja','Base: '+m(base),'Efectivo contado: '+m(hay),'Debía haber: '+m(base+ef),res]);
+ if(!R().c)R().c={};R().c[dia]=l;save();pintar()}
+function reabrirDia(){if(confirm('¿Reabrir el día?')){delete R().c[dia];save();pintar()}}
 
 function pintar(){
  var o='';
@@ -99,8 +111,8 @@ function pintar(){
   o=btn('Volver',"ir('dia')",'g')+'<h2>Nuevo producto</h2>'+inp('pn','Nombre')+inp('pp','Precio','tel')+btn('Guardar plato','crear(false)')+inp('ps','Cantidad (solo bebidas)','tel')+btn('Guardar bebida','crear(true)');
   [false,true].forEach(function(b){o+='<h2>'+(b?'Bebidas':'Platos')+'</h2>';lista(b).forEach(function(p){o+='<div class="f">'+h(p.n)+' - '+m(p.p)+(b?' | hay '+p.s:'')+'<br>'+btn('Quitar',"ocultar('"+p.id+"')",'x')+btn('Precio',"precio('"+p.id+"')",'g')+(b?btn('Cantidad',"stock('"+p.id+"')",'g'):'')+'</div>'})})}
  else{
-  o=btn('Volver',"ir('dia')",'g')+' '+btn('Enviar por correo','correo()')+'<h1>Reporte '+dia+'</h1>';
-  reporte().forEach(function(l){o+=l.charAt(0)==='#'?'<h2>'+l.slice(1)+'</h2>':'<div class="f">'+h(l)+'</div>'})}
+  o=btn('Volver',"ir('dia')",'g')+' '+(cierre()?btn('Reabrir día','reabrirDia()','g'):btn('Cerrar día','cerrarDia()','x'))+(cierre()?'<p>Día cerrado</p>':'')+'<h1>Reporte '+dia+'</h1>';
+  (cierre()||reporte()).forEach(function(l){o+=l.charAt(0)==='#'?'<h2>'+l.slice(1)+'</h2>':'<div class="f">'+h(l)+'</div>'})}
  $('app').innerHTML=o}
 pintar();
 </script>
