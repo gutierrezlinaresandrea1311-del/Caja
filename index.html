@@ -4,31 +4,105 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Prueba de caja</title>
+<title>Caja</title>
 <style>
-body{font-family:Helvetica,Arial,sans-serif;background:#fff;color:#1d2b24;margin:0;padding:30px;font-size:22px}
-button{display:block;width:100%;padding:22px;margin:14px 0;font-size:24px;border:0;border-radius:8px;background:#176b45;color:#fff}
-#total{font-size:40px;font-weight:bold}
+*{-webkit-box-sizing:border-box;box-sizing:border-box}
+body{font-family:Helvetica,Arial,sans-serif;font-size:19px;margin:0;padding:24px 14px 60px;background:#fff;color:#1c2a23}
+h1{font-size:28px}h2{font-size:22px;border-bottom:3px solid #176b45;padding-bottom:4px}
+button,input{font-size:19px;padding:13px;margin:4px 0;border-radius:7px}
+input{width:100%;border:2px solid #9bb0a5;-webkit-appearance:none}
+button{border:0;background:#176b45;color:#fff;-webkit-appearance:none}
+.g{background:#e3ece7;color:#1c2a23}.x{background:#a3321f}
+.w{width:100%;text-align:left}
+.f{border-bottom:1px solid #ddd;padding:8px 0;overflow:hidden}
+.f button{float:right;margin-left:6px;padding:8px 14px}
 </style>
 </head>
 <body>
-<h1>Prueba de caja</h1>
-<p>Pedidos de prueba guardados:</p>
-<p id="total">0</p>
-<button id="sumar">Guardar un pedido de prueba</button>
-<button id="borrar">Borrar la prueba</button>
-<p id="aviso"></p>
+<div id="app"></div>
 <script>
-var total = document.getElementById('total');
-var aviso = document.getElementById('aviso');
-function leer() { return Number(localStorage.getItem('prueba') || 0); }
-function guardar(n) {
-  try { localStorage.setItem('prueba', String(n)); total.innerHTML = n; }
-  catch (e) { aviso.innerHTML = 'No se pudo guardar. Revisa que no esté en navegación privada.'; }
-}
-total.innerHTML = leer();
-document.getElementById('sumar').onclick = function () { guardar(leer() + 1); };
-document.getElementById('borrar').onclick = function () { guardar(0); };
+var S={r:[]},ri=null,dia=null,ti=null,vista='inicio',puede=true;
+try{S=JSON.parse(localStorage.getItem('caja'))||S}catch(e){puede=false}
+function save(){try{if(puede)localStorage.setItem('caja',JSON.stringify(S))}catch(e){alert('No se pudo guardar')}}
+function $(i){return document.getElementById(i)}
+function v(i){return $(i).value.trim()}
+function h(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+function m(n){return '$'+String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.')}
+function num(s){return parseInt(String(s).replace(/\D/g,''),10)}
+function btn(t,f,c){return '<button class="'+(c||'')+'" onclick="'+f+'">'+t+'</button>'}
+function inp(i,p,t){return '<input id="'+i+'" placeholder="'+p+'" type="'+(t||'text')+'">'}
+function R(){return S.r[ri]}
+function T(){return R().d[dia]}
+function ir(x){vista=x;pintar();window.scrollTo(0,0)}
+function total(t){return t.it.reduce(function(a,i){return a+i.p*i.q},0)}
+function prod(id){return R().menu.filter(function(p){return p.id===id})[0]}
+
+function nuevoRest(){var n=v('rn');if(!n)return;S.r.push({n:n,menu:[],d:{}});save();pintar()}
+function iniciar(i){var f=v('fecha');if(!f)return alert('Pon la fecha');ri=i;dia=f;if(!R().d[f])R().d[f]=[];save();ir('dia')}
+function nuevoTicket(own){
+ var me=own?'Dueño':v('mesa'),mo=own?'-':v('mesero');
+ if(!me||!mo)return alert('Pon la mesa y el mesero');
+ T().push({mesa:me,mesero:mo,own:own,it:[],pago:null});ti=T().length-1;save();ir('ticket')}
+function abrir(i){ti=i;ir('ticket')}
+function poner(n,p,b,id){
+ var t=T()[ti],x=t.it.filter(function(i){return i.id===id&&i.p===p})[0];
+ if(x)x.q++;else t.it.push({id:id,n:n,p:p,b:b,q:1});save();pintar()}
+function add(id){var p=prod(id);if(p.b){if(p.s<1)return alert('No quedan '+p.n);p.s--}poner(p.n,p.p,p.b,id)}
+function otro(){var n=v('on'),p=num(v('op'));if(!n||isNaN(p))return alert('Pon nombre y precio');poner(n,p,false,'o-'+n)}
+function quitar(k){var t=T()[ti],i=t.it[k],p=prod(i.id);if(i.b&&p)p.s++;i.q--;if(!i.q)t.it.splice(k,1);save();pintar()}
+function pagar(x){var t=T()[ti];if(!t.it.length)return alert('El ticket está vacío');if(confirm(x+' '+m(total(t))+'. ¿Confirmar?')){t.pago=x;save();ir('dia')}}
+function reabrir(){if(confirm('¿Reabrir este ticket?')){T()[ti].pago=null;save();pintar()}}
+function borrar(){if(T()[ti].it.length)return alert('Primero quita los productos');T().splice(ti,1);save();ir('dia')}
+function crear(b){
+ var n=v('pn'),p=num(v('pp')),s=b?num(v('ps')):0;
+ if(!n||isNaN(p)||isNaN(s))return alert('Completa los datos');
+ R().menu.push({id:'p'+new Date().getTime(),n:n,p:p,b:b,s:s});save();pintar()}
+function precio(id){var p=prod(id),x=num(prompt('Nuevo precio de '+p.n,p.p));if(!isNaN(x)){p.p=x;save();pintar()}}
+function stock(id){var p=prod(id),x=num(prompt('¿Cuántas hay ahora de '+p.n+'?',p.s));if(!isNaN(x)){p.s=x;save();pintar()}}
+function ocultar(id){if(confirm('¿Quitar del menú?')){prod(id).off=true;save();pintar()}}
+function lista(b){return R().menu.filter(function(p){return !p.off&&p.b===b})}
+
+function reporte(){
+ var tot={Efectivo:0,Transferencia:0},pend=0,due=0,c=[{},{}],o=[];
+ T().forEach(function(t){
+  var s=total(t);if(t.own)due+=s;else if(t.pago)tot[t.pago]+=s;else pend+=s;
+  t.it.forEach(function(i){var g=c[i.b?1:0];g[i.n]=(g[i.n]||0)+i.q})});
+ o.push('#Dinero','Efectivo: '+m(tot.Efectivo),'Transferencia: '+m(tot.Transferencia),'Total cobrado: '+m(tot.Efectivo+tot.Transferencia),'Por cobrar: '+m(pend),'Consumo del dueño (aparte): '+m(due));
+ ['#Platos y otros','#Bebidas vendidas o consumidas'].forEach(function(tit,k){o.push(tit);Object.keys(c[k]).forEach(function(n){o.push(n+': '+c[k][n])})});
+ o.push('#Bebidas que quedan');lista(true).forEach(function(p){o.push(p.n+': '+p.s)});
+ return o}
+function correo(){location.href='mailto:?subject='+encodeURIComponent('Caja '+R().n+' '+dia)+'&body='+encodeURIComponent(reporte().join('\n').replace(/#/g,'\n'))}
+
+function pintar(){
+ var o='';
+ if(vista==='inicio'){
+  var d=new Date(),hoy=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+  o='<h1>Caja</h1>'+(puede?'':'<p>No se puede guardar: sal de navegación privada.</p>')+'Fecha<input id="fecha" type="date" value="'+hoy+'">';
+  S.r.forEach(function(r,i){o+=btn('Iniciar: '+h(r.n),'iniciar('+i+')','w')});
+  o+='<h2>Agregar restaurante</h2>'+inp('rn','Nombre del restaurante')+btn('Agregar','nuevoRest()')}
+ else if(vista==='dia'){
+  o=btn('Inicio',"ir('inicio')",'g')+' '+btn('Menú y bebidas',"ir('menu')",'g')+' '+btn('Reporte',"ir('rep')",'g')+'<h1>'+h(R().n)+'</h1><p>'+dia+'</p><h2>Nuevo ticket</h2>'+inp('mesa','Número de mesa','tel')+inp('mesero','Nombre del mesero')+btn('Crear ticket','nuevoTicket(false)')+' '+btn('Cuenta del dueño','nuevoTicket(true)','g');
+  [false,true].forEach(function(pag){
+   o+='<h2>'+(pag?'Cancelados y cerrados':'Abiertos')+'</h2>';
+   T().forEach(function(t,i){if(!!t.pago===pag)o+=btn((t.own?'Dueño':'Mesa '+h(t.mesa)+' - '+h(t.mesero))+' | '+m(total(t))+(pag?' | '+t.pago:''),'abrir('+i+')','w g')})})}
+ else if(vista==='ticket'){
+  var t=T()[ti];
+  o=btn('Volver',"ir('dia')",'g')+'<h1>'+(t.own?'Cuenta del dueño':'Mesa '+h(t.mesa))+'</h1>'+(t.own?'':'<p>Atendió: '+h(t.mesero)+'</p>');
+  t.it.forEach(function(i,k){o+='<div class="f">'+(t.pago?'':btn('Quitar 1','quitar('+k+')','x'))+i.q+' x '+h(i.n)+' = '+m(i.p*i.q)+'</div>'});
+  o+='<h1>Total: '+m(total(t))+'</h1>';
+  if(t.pago)o+='<p>Cerrado: '+t.pago+'</p>'+btn('Reabrir','reabrir()','g');
+  else{
+   o+=t.own?btn('Cerrar consumo del dueño',"pagar('Consumo dueño')"):btn('Pagó en efectivo',"pagar('Efectivo')")+' '+btn('Pagó por transferencia',"pagar('Transferencia')");
+   [false,true].forEach(function(b){o+='<h2>'+(b?'Bebidas':'Platos')+'</h2>';lista(b).forEach(function(p){o+=btn(h(p.n)+' - '+m(p.p)+(b?' (quedan '+p.s+')':''),"add('"+p.id+"')",'w g')})});
+   o+='<h2>Otro</h2>'+inp('on','Nombre')+inp('op','Precio','tel')+btn('Agregar otro','otro()')+'<br>'+btn('Borrar ticket vacío','borrar()','x')}}
+ else if(vista==='menu'){
+  o=btn('Volver',"ir('dia')",'g')+'<h2>Nuevo producto</h2>'+inp('pn','Nombre')+inp('pp','Precio','tel')+btn('Guardar plato','crear(false)')+inp('ps','Cantidad (solo bebidas)','tel')+btn('Guardar bebida','crear(true)');
+  [false,true].forEach(function(b){o+='<h2>'+(b?'Bebidas':'Platos')+'</h2>';lista(b).forEach(function(p){o+='<div class="f">'+h(p.n)+' - '+m(p.p)+(b?' | hay '+p.s:'')+'<br>'+btn('Quitar',"ocultar('"+p.id+"')",'x')+btn('Precio',"precio('"+p.id+"')",'g')+(b?btn('Cantidad',"stock('"+p.id+"')",'g'):'')+'</div>'})})}
+ else{
+  o=btn('Volver',"ir('dia')",'g')+' '+btn('Enviar por correo','correo()')+'<h1>Reporte '+dia+'</h1>';
+  reporte().forEach(function(l){o+=l.charAt(0)==='#'?'<h2>'+l.slice(1)+'</h2>':'<div class="f">'+h(l)+'</div>'})}
+ $('app').innerHTML=o}
+pintar();
 </script>
 </body>
 </html>
